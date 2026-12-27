@@ -1,0 +1,291 @@
+{% extends "base.html" %}
+{% block title %}Pension &amp; Welfare Recommendations — ElderAssist{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Pension &amp; Welfare Recommendations</h1>
+    <p class="text-muted mb-0">
+      Personalized scheme ranking based on your age, annual income, priority status, and available documents.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('profile') }}" class="btn btn-outline-primary">Update Profile</a>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-dark">Back to Dashboard</a>
+  </div>
+</div>
+
+{% if not profile_ready %}
+  <div class="card card-ea shadow-sm p-4 text-center">
+    <h2 class="h4 fw-bold mb-2">Complete Your Profile First</h2>
+    <p class="mb-3">
+      Please add your age, annual household income, and residential zone so ElderAssist can calculate accurate scheme match percentages.
+    </p>
+    <div>
+      <a href="{{ url_for('profile') }}" class="btn btn-ea-primary btn-lg">Go to My Profile</a>
+    </div>
+  </div>
+{% else %}
+  <!-- Summary Strip -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+      <div class="card card-ea p-3 shadow-sm border-success border-2">
+        <div class="text-muted small fw-semibold">Eligible Schemes</div>
+        <div class="display-6 fw-bold text-success">{{ recs.summary.eligible_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card card-ea p-3 shadow-sm border-warning border-2">
+        <div class="text-muted small fw-semibold">Near-Eligible</div>
+        <div class="display-6 fw-bold text-dark">{{ recs.summary.near_eligible_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card card-ea p-3 shadow-sm">
+        <div class="text-muted small fw-semibold">Other Active Schemes</div>
+        <div class="display-6 fw-bold text-secondary">{{ recs.summary.not_eligible_count }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-lg-3">
+      <div class="card card-ea p-3 shadow-sm">
+        <div class="text-muted small fw-semibold">Est. Eligible Benefit / Mo</div>
+        <div class="display-6 fw-bold">&#8377;{{ "{:,.0f}".format(recs.summary.total_eligible_monthly_benefit) }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Algorithm Note -->
+  <details class="card card-ea shadow-sm p-3 mb-4">
+    <summary class="fw-semibold" style="cursor: pointer;">How your match percentage is calculated</summary>
+    <p class="mt-2 mb-0 small text-muted">
+      Weighted score out of 100 points: <strong>Age criteria (25)</strong>, <strong>Income ceiling (20)</strong>,
+      <strong>Status &amp; gender rules (25)</strong>, <strong>Available documents (20)</strong>, and
+      <strong>Monthly financial benefit weight (10)</strong>. Schemes with all core rules met and at most one
+      missing document (or within 2 years / 10% of a numeric threshold) are flagged as <strong>Near-Eligible</strong>.
+    </p>
+  </details>
+
+  <!-- 1. Eligible Schemes -->
+  <section class="mb-5">
+    <h2 class="h3 fw-bold text-success mb-3">1. Eligible Schemes ({{ recs.eligible|length }})</h2>
+    {% if recs.eligible %}
+      <div class="row g-4">
+        {% for item in recs.eligible %}
+          <div class="col-lg-6">
+            <div class="card card-ea h-100 p-4 shadow-sm border-success border-2">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <span class="badge bg-success mb-2">{{ item.status_label }}</span>
+                  <span class="badge bg-info text-dark mb-2">{{ item.category }}</span>
+                  <h3 class="h4 fw-bold mb-1">{{ item.name }}</h3>
+                </div>
+                <div class="text-end flex-shrink-0">
+                  <div class="fs-4 fw-bold text-success">&#8377;{{ "{:,.0f}".format(item.monthly_benefit) }}</div>
+                  <div class="small text-muted">per month</div>
+                </div>
+              </div>
+
+              <p class="mb-3">{{ item.description }}</p>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Match Score</span>
+                  <span>{{ item.match_percentage }}%</span>
+                </div>
+                <div
+                  class="progress"
+                  role="progressbar"
+                  aria-label="Match score for {{ item.name }}"
+                  aria-valuenow="{{ item.match_percentage }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  style="height: 20px;"
+                >
+                  <div class="progress-bar bg-success fw-semibold" style="width: {{ item.match_percentage }}%;">
+                    {{ item.match_percentage }}%
+                  </div>
+                </div>
+              </div>
+
+              <div class="mb-3">
+                <div class="fw-semibold small text-uppercase text-muted mb-1">Why you qualify</div>
+                <ul class="small mb-0 ps-3">
+                  {% for r in item.reasons %}
+                    <li>{{ r }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+
+              <div class="mb-3">
+                <div class="fw-semibold small text-uppercase text-muted mb-1">Required Documents</div>
+                <div class="d-flex flex-wrap gap-1">
+                  {% for doc in item.required_documents %}
+                    <span class="badge bg-success-subtle text-dark border border-success">{{ doc }} &check;</span>
+                  {% else %}
+                    <span class="small text-muted">None listed</span>
+                  {% endfor %}
+                </div>
+              </div>
+
+              <details class="small mb-3">
+                <summary class="fw-semibold text-primary" style="cursor: pointer;">View score breakdown</summary>
+                <div class="mt-2 p-2 bg-light rounded border">
+                  Age: <strong>{{ item.breakdown.age }}/25</strong> &middot;
+                  Income: <strong>{{ item.breakdown.income }}/20</strong> &middot;
+                  Status: <strong>{{ item.breakdown.status }}/25</strong> &middot;
+                  Documents: <strong>{{ item.breakdown.documents }}/20</strong> &middot;
+                  Benefit: <strong>{{ item.breakdown.benefit }}/10</strong>
+                </div>
+              </details>
+
+              {% if item.application_url %}
+                <div class="mt-auto">
+                  <a href="{{ item.application_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-ea-primary w-100">
+                    Open Official Portal
+                  </a>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="alert alert-light border">
+        No schemes are fully eligible right now. Check the <strong>Near-Eligible</strong> section below to see what is missing.
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- 2. Near-Eligible Schemes -->
+  <section class="mb-5">
+    <h2 class="h3 fw-bold mb-3">2. Near-Eligible Schemes ({{ recs.near_eligible|length }})</h2>
+    {% if recs.near_eligible %}
+      <div class="row g-4">
+        {% for item in recs.near_eligible %}
+          <div class="col-lg-6">
+            <div class="card card-ea h-100 p-4 shadow-sm border-warning border-2">
+              <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <span class="badge text-bg-warning mb-2">{{ item.status_label }}</span>
+                  <span class="badge bg-info text-dark mb-2">{{ item.category }}</span>
+                  <h3 class="h4 fw-bold mb-1">{{ item.name }}</h3>
+                </div>
+                <div class="text-end flex-shrink-0">
+                  <div class="fs-4 fw-bold">&#8377;{{ "{:,.0f}".format(item.monthly_benefit) }}</div>
+                  <div class="small text-muted">per month</div>
+                </div>
+              </div>
+
+              <p class="mb-3">{{ item.description }}</p>
+
+              <div class="mb-3">
+                <div class="d-flex justify-content-between small fw-semibold mb-1">
+                  <span>Match Score</span>
+                  <span>{{ item.match_percentage }}%</span>
+                </div>
+                <div
+                  class="progress"
+                  role="progressbar"
+                  aria-label="Match score for {{ item.name }}"
+                  aria-valuenow="{{ item.match_percentage }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                  style="height: 20px;"
+                >
+                  <div class="progress-bar text-bg-warning fw-semibold" style="width: {{ item.match_percentage }}%;">
+                    {{ item.match_percentage }}%
+                  </div>
+                </div>
+              </div>
+
+              <div class="alert alert-warning border py-2 px-3 small mb-3">
+                <div class="fw-bold mb-1">What is needed to qualify:</div>
+                <ul class="mb-0 ps-3">
+                  {% for g in item.gaps %}
+                    <li>{{ g }}</li>
+                  {% endfor %}
+                </ul>
+              </div>
+
+              <div class="mb-3">
+                <div class="fw-semibold small text-uppercase text-muted mb-1">Documents Checklist</div>
+                <div class="d-flex flex-wrap gap-1">
+                  {% for doc in item.required_documents %}
+                    {% if doc in item.missing_documents %}
+                      <span class="badge text-bg-danger">{{ doc }} (Missing)</span>
+                    {% else %}
+                      <span class="badge bg-success-subtle text-dark border border-success">{{ doc }} &check;</span>
+                    {% endif %}
+                  {% endfor %}
+                </div>
+              </div>
+
+              <details class="small mb-3">
+                <summary class="fw-semibold text-primary" style="cursor: pointer;">View score breakdown &amp; met criteria</summary>
+                <div class="mt-2 p-2 bg-light rounded border">
+                  <div>
+                    Age: <strong>{{ item.breakdown.age }}/25</strong> &middot;
+                    Income: <strong>{{ item.breakdown.income }}/20</strong> &middot;
+                    Status: <strong>{{ item.breakdown.status }}/25</strong> &middot;
+                    Documents: <strong>{{ item.breakdown.documents }}/20</strong> &middot;
+                    Benefit: <strong>{{ item.breakdown.benefit }}/10</strong>
+                  </div>
+                  {% if item.reasons %}
+                    <ul class="mb-0 mt-2 ps-3">
+                      {% for r in item.reasons %}
+                        <li>{{ r }}</li>
+                      {% endfor %}
+                    </ul>
+                  {% endif %}
+                </div>
+              </details>
+
+              <div class="mt-auto d-flex flex-wrap gap-2">
+                <a href="{{ url_for('profile') }}" class="btn btn-outline-dark flex-grow-1">Update Documents</a>
+                {% if item.application_url %}
+                  <a href="{{ item.application_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary flex-grow-1">
+                    Official Portal
+                  </a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="alert alert-light border">No near-eligible schemes found.</div>
+    {% endif %}
+  </section>
+
+  <!-- 3. Not Eligible Schemes -->
+  <section class="mb-4">
+    <h2 class="h4 fw-bold text-secondary mb-3">3. Currently Not Eligible ({{ recs.not_eligible|length }})</h2>
+    {% if recs.not_eligible %}
+      <div class="row g-3">
+        {% for item in recs.not_eligible %}
+          <div class="col-12">
+            <div class="card card-ea p-3 bg-white">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div>
+                  <span class="badge bg-secondary me-1">{{ item.status_label }}</span>
+                  <span class="badge bg-light text-dark border me-2">{{ item.category }}</span>
+                  <strong class="fs-5">{{ item.name }}</strong>
+                  <span class="text-muted ms-2">(&#8377;{{ "{:,.0f}".format(item.monthly_benefit) }}/mo)</span>
+                </div>
+                <span class="fw-semibold text-muted">Match: {{ item.match_percentage }}%</span>
+              </div>
+              <ul class="small text-muted mb-0 mt-2 ps-3">
+                {% for g in item.gaps %}
+                  <li>{{ g }}</li>
+                {% endfor %}
+              </ul>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="alert alert-light border mb-0">All active schemes are either eligible or near-eligible for your profile.</div>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}

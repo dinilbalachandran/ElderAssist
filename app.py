@@ -23,6 +23,8 @@ from modules.constants import (
     ZONE_COORDINATES,
 )
 
+from modules.pension_recommender import recommend_schemes
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get(
     "SECRET_KEY", "elderassist-dev-secret-key-change-me"
@@ -454,6 +456,38 @@ def profile():
         is_custom_zone=is_custom_zone,
     )
 
+@app.route("/schemes")
+@login_required
+def schemes():
+    user_id = session["user_id"]
+    conn = get_db_connection()
+    try:
+        profile_row = conn.execute(
+            "SELECT * FROM profiles WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+        profile_ready = (
+            profile_row is not None
+            and profile_row["age"] is not None
+            and profile_row["annual_income"] is not None
+            and bool(profile_row["zone"])
+        )
+
+        if not profile_ready:
+            return render_template(
+                "schemes.html", profile_ready=False, recs=None
+            )
+
+        scheme_rows = conn.execute(
+            "SELECT * FROM welfare_schemes WHERE is_active = 1"
+        ).fetchall()
+    finally:
+        conn.close()
+
+    recs = recommend_schemes(
+        dict(profile_row), [dict(row) for row in scheme_rows]
+    )
+    return render_template("schemes.html", profile_ready=True, recs=recs)
 
 @app.route("/admin")
 @admin_required
