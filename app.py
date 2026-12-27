@@ -1,3 +1,4 @@
+import json
 import os
 import sqlite3
 from flask import (
@@ -14,6 +15,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import get_db_connection, init_db, list_tables
 from modules.auth import admin_required, login_required
+from modules.constants import DOCUMENT_OPTIONS, GENDER_OPTIONS, ZONE_COORDINATES
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get(
@@ -24,6 +26,23 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
 # Ensure SQLite tables exist when the app starts
 init_db()
+
+
+def _format_number(value):
+    if value is None:
+        return ""
+    num = float(value)
+    return str(int(num)) if num.is_integer() else str(num)
+
+
+def _parse_documents(raw_value):
+    if not raw_value:
+        return []
+    try:
+        parsed = json.loads(raw_value)
+        return parsed if isinstance(parsed, list) else []
+    except (TypeError, ValueError):
+        return []
 
 
 @app.route("/")
@@ -153,8 +172,9 @@ def dashboard():
     user_id = session["user_id"]
     conn = get_db_connection()
     try:
-        profile = conn.execute(
-            "SELECT age FROM profiles WHERE user_id = ?", (user_id,)
+        profile_row = conn.execute(
+            "SELECT age, annual_income, zone FROM profiles WHERE user_id = ?",
+            (user_id,),
         ).fetchone()
         reminders_count = conn.execute(
             "SELECT COUNT(*) AS cnt FROM reminders WHERE user_id = ? AND is_completed = 0",
@@ -176,9 +196,256 @@ def dashboard():
         "appointments": appointments_count,
         "services": services_count,
     }
-    profile_complete = profile is not None and profile["age"] is not None
+    profile_complete = (
+        profile_row is not None
+        and profile_row["age"] is not None
+        and profile_row["annual_income"] is not None
+        and bool(profile_row["zone"])
+    )
     return render_template(
         "dashboard.html", stats=stats, profile_complete=profile_complete
+    )
+
+
+@app.route("/profile", methods=["GET", "POST"])
+@login_required
+def profile():
+    user_id = session["user_id"]
+    conn = get_db_connection()
+    try:
+        user = conn.execute(
+            "SELECT id, full_name, email FROM users WHERE id = ?",
+            (user_id,),
+        ).fetchone()
+        if user is None:
+            session.clear()
+            flash("Session expired. Please log in again.", "warning")
+            return redirect(url_for("login"))
+
+        if request.method == "POST":
+            full_name = request.form.get("full_name", "").strip()
+            age_raw = request.form.get("age", "").strip()
+            gender_raw = request.form.get("gender", "").strip()
+            phone = request.form.get("phone", "").strip()
+            address = request.form.get("address", "").strip()
+            zone_selected = request.form.get("zone", "").strip()
+            custom_zone = request.form.get("custom_zone", "").strip()
+            lat_raw = request.form.get("latitude", "").strip()
+            lng_raw = request.form.get("longitude", "").strip()
+            income_raw = request.form.get("annual_income", "").strip()
+            is_bpl = 1 if request.form.get("is_bpl") else 0
+            has_disability = 1 if request.form.get("has_disability") else 0
+            is_widow = 1 if request.form.get("is_widow") else 0
+            available_documents = [
+                doc for doc in request.form.getlist("available_documents")
+                if doc in DOCUMENT_OPTIONS
+            ]
+            medical_preferences = request.form.get("medical_preferences", "").strip()
+            emergency_contact_name = request.form.get("emergency_contact_name", "").strip()
+            emergency_contact_phone = request.form.get("emergency_contact_phone", "").strip()
+
+            is_custom_zone = zone_selected == "__other__"
+            zone_value = custom_zone if is_custom_zone else zone_selected
+
+            form_data = {
+                "full_name": full_name,
+                "age": age_raw,
+                "gender": gender_raw,
+                "phone": phone,
+                "address": address,
+                "zone": "" if is_custom_zone else zone_selected,
+                "custom_zone": custom_zone,
+                "latitude": lat_raw,
+                "longitude": lng_raw,
+                "annual_income": income_raw,
+                "is_bpl": bool(is_bpl),
+                "has_disability": bool(has_disability),
+                "is_widow": bool(is_widow),
+                "available_documents": available_documents,
+                "medical_preferences": medical_preferences,
+                "emergency_contact_name": emergency_contact_name,
+                "emergency_contact_phone": emergency_contact_phone,
+            }
+
+            error_msg = None
+            age = None
+            annual_income = None
+            latitude = None
+            longitude = None
+            gender_value = gender_raw if gender_raw else None
+
+            if not full_name:
+                error_msg = "Full name is required."
+            elif not age_raw:
+                error_msg = "Age is required."
+            else:
+                try:
+                    age = int(age_raw)
+                    if age < 50 or age > 120:
+                        error_msg = "Age must be between 50 and 120 (enter the senior citizen's age)."
+                except ValueError:
+                    error_msg = "Please enter a valid whole number for age."
+
+            if error_msg is None and gender_value and gender_value not in GENDER_OPTIONS:
+                error_msg = "Please select a valid gender option."
+
+            if error_msg is None and not zone_value:
+                error_msg = "Please select a residential zone or enter your locality name."
+
+            if error_msg is None:
+                if not income_raw:
+                    error_msg = "Annual household income is required."
+                else:
+                    try:
+                        annual_income = float(income_raw)
+                        if annual_income < 0:
+                            error_msg = "Annual household income cannot be negative."
+                    except ValueError:
+                        error_msg = "Please enter a valid number for annual income."
+
+            if error_msg is None:
+                if not lat_raw and not lng_raw and zone_value in ZONE_COORDINATES:
+                    latitude, longitude = ZONE_COORDINATES[zone_value]
+                elif bool(lat_raw) != bool(lng_raw):
+                    error_msg = "Enter both latitude and longitude, or leave both blank."
+                elif lat_raw and lng_raw:
+                    try:
+                        latitude = float(lat_raw)
+                        longitude = float(lng_raw)
+                        if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                            error_msg = "Latitude must be between -90 and 90, and longitude between -180 and 180."
+                    except ValueError:
+                        error_msg = "Latitude and longitude must be valid numbers."
+
+            if error_msg:
+                flash(error_msg, "danger")
+                return render_template(
+                    "profile.html",
+                    form_data=form_data,
+                    user_email=user["email"],
+                    gender_options=GENDER_OPTIONS,
+                    zone_coordinates=ZONE_COORDINATES,
+                    document_options=DOCUMENT_OPTIONS,
+                    is_custom_zone=is_custom_zone,
+                )
+
+            conn.execute(
+                "UPDATE users SET full_name = ? WHERE id = ?",
+                (full_name, user_id),
+            )
+            docs_json = json.dumps(available_documents)
+            existing = conn.execute(
+                "SELECT id FROM profiles WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+
+            if existing:
+                conn.execute(
+                    """
+                    UPDATE profiles
+                    SET age = ?, gender = ?, phone = ?, address = ?, zone = ?,
+                        latitude = ?, longitude = ?, annual_income = ?,
+                        is_bpl = ?, has_disability = ?, is_widow = ?,
+                        available_documents = ?, medical_preferences = ?,
+                        emergency_contact_name = ?, emergency_contact_phone = ?,
+                        updated_at = CURRENT_TIMESTAMP
+                    WHERE user_id = ?
+                    """,
+                    (
+                        age,
+                        gender_value,
+                        phone or None,
+                        address or None,
+                        zone_value,
+                        latitude,
+                        longitude,
+                        annual_income,
+                        is_bpl,
+                        has_disability,
+                        is_widow,
+                        docs_json,
+                        medical_preferences or None,
+                        emergency_contact_name or None,
+                        emergency_contact_phone or None,
+                        user_id,
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    INSERT INTO profiles (
+                        user_id, age, gender, phone, address, zone,
+                        latitude, longitude, annual_income,
+                        is_bpl, has_disability, is_widow,
+                        available_documents, medical_preferences,
+                        emergency_contact_name, emergency_contact_phone
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        user_id,
+                        age,
+                        gender_value,
+                        phone or None,
+                        address or None,
+                        zone_value,
+                        latitude,
+                        longitude,
+                        annual_income,
+                        is_bpl,
+                        has_disability,
+                        is_widow,
+                        docs_json,
+                        medical_preferences or None,
+                        emergency_contact_name or None,
+                        emergency_contact_phone or None,
+                    ),
+                )
+
+            conn.commit()
+            session["full_name"] = full_name
+            flash("Your profile has been saved successfully!", "success")
+            return redirect(url_for("profile"))
+
+        # GET request: populate form from saved database record
+        profile_row = conn.execute(
+            "SELECT * FROM profiles WHERE user_id = ?",
+            (user_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+
+    saved_zone = profile_row["zone"] if (profile_row and profile_row["zone"]) else ""
+    is_custom_zone = bool(saved_zone) and saved_zone not in ZONE_COORDINATES
+
+    form_data = {
+        "full_name": user["full_name"],
+        "age": profile_row["age"] if (profile_row and profile_row["age"] is not None) else "",
+        "gender": profile_row["gender"] if (profile_row and profile_row["gender"]) else "",
+        "phone": profile_row["phone"] if (profile_row and profile_row["phone"]) else "",
+        "address": profile_row["address"] if (profile_row and profile_row["address"]) else "",
+        "zone": "" if is_custom_zone else saved_zone,
+        "custom_zone": saved_zone if is_custom_zone else "",
+        "latitude": profile_row["latitude"] if (profile_row and profile_row["latitude"] is not None) else "",
+        "longitude": profile_row["longitude"] if (profile_row and profile_row["longitude"] is not None) else "",
+        "annual_income": _format_number(profile_row["annual_income"]) if profile_row else "",
+        "is_bpl": bool(profile_row["is_bpl"]) if profile_row else False,
+        "has_disability": bool(profile_row["has_disability"]) if profile_row else False,
+        "is_widow": bool(profile_row["is_widow"]) if profile_row else False,
+        "available_documents": _parse_documents(profile_row["available_documents"]) if profile_row else [],
+        "medical_preferences": profile_row["medical_preferences"] if (profile_row and profile_row["medical_preferences"]) else "",
+        "emergency_contact_name": profile_row["emergency_contact_name"] if (profile_row and profile_row["emergency_contact_name"]) else "",
+        "emergency_contact_phone": profile_row["emergency_contact_phone"] if (profile_row and profile_row["emergency_contact_phone"]) else "",
+    }
+
+    return render_template(
+        "profile.html",
+        form_data=form_data,
+        user_email=user["email"],
+        gender_options=GENDER_OPTIONS,
+        zone_coordinates=ZONE_COORDINATES,
+        document_options=DOCUMENT_OPTIONS,
+        is_custom_zone=is_custom_zone,
     )
 
 

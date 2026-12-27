@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% block title %}My Profile — ElderAssist{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h2 fw-bold mb-1">My Profile</h1>
+    <p class="text-muted mb-0">
+      Keep these details updated for accurate pension suggestions and faster nearby service matching.
+    </p>
+  </div>
+  <a href="{{ url_for('dashboard') }}" class="btn btn-outline-dark">Back to Dashboard</a>
+</div>
+
+<form method="POST" action="{{ url_for('profile') }}" novalidate>
+  <!-- 1. Basic Information -->
+  <div class="card card-ea shadow-sm p-4 mb-4">
+    <h2 class="h4 fw-bold mb-3">1. Basic Information</h2>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label for="full_name" class="form-label">Full Name *</label>
+        <input
+          type="text"
+          class="form-control form-control-lg"
+          id="full_name"
+          name="full_name"
+          value="{{ form_data.full_name }}"
+          required
+        >
+      </div>
+      <div class="col-md-6">
+        <label for="email_display" class="form-label">Email Address</label>
+        <input
+          type="email"
+          class="form-control form-control-lg bg-light"
+          id="email_display"
+          value="{{ user_email }}"
+          disabled
+        >
+        <div class="form-text">Login email cannot be changed here.</div>
+      </div>
+      <div class="col-md-4">
+        <label for="age" class="form-label">Age *</label>
+        <input
+          type="number"
+          class="form-control form-control-lg"
+          id="age"
+          name="age"
+          min="50"
+          max="120"
+          value="{{ form_data.age }}"
+          required
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="gender" class="form-label">Gender</label>
+        <select class="form-select form-select-lg" id="gender" name="gender">
+          <option value="">-- Select Gender --</option>
+          {% for g in gender_options %}
+            <option value="{{ g }}" {% if form_data.gender == g %}selected{% endif %}>{{ g }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label for="phone" class="form-label">Phone Number</label>
+        <input
+          type="tel"
+          class="form-control form-control-lg"
+          id="phone"
+          name="phone"
+          value="{{ form_data.phone }}"
+          placeholder="e.g., 9847001122"
+        >
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Address & Location -->
+  <div class="card card-ea shadow-sm p-4 mb-4">
+    <h2 class="h4 fw-bold mb-3">2. Address &amp; Location</h2>
+    <div class="row g-3">
+      <div class="col-12">
+        <label for="address" class="form-label">Street Address</label>
+        <textarea
+          class="form-control form-control-lg"
+          id="address"
+          name="address"
+          rows="2"
+          placeholder="House name/number, street, landmark"
+        >{{ form_data.address }}</textarea>
+      </div>
+      <div class="col-md-4">
+        <label for="zone" class="form-label">Residential Zone *</label>
+        <select class="form-select form-select-lg" id="zone" name="zone" required>
+          <option value="">-- Select Zone --</option>
+          {% for z_name, coords in zone_coordinates.items() %}
+            <option
+              value="{{ z_name }}"
+              data-lat="{{ coords[0] }}"
+              data-lng="{{ coords[1] }}"
+              {% if form_data.zone == z_name %}selected{% endif %}
+            >
+              {{ z_name }}
+            </option>
+          {% endfor %}
+          <option value="__other__" {% if is_custom_zone %}selected{% endif %}>Other (Enter manually below)</option>
+        </select>
+      </div>
+      <div class="col-md-8" id="custom_zone_wrapper" style="display: {% if is_custom_zone %}block{% else %}none{% endif %};">
+        <label for="custom_zone" class="form-label">Custom Zone / Locality Name</label>
+        <input
+          type="text"
+          class="form-control form-control-lg"
+          id="custom_zone"
+          name="custom_zone"
+          value="{{ form_data.custom_zone }}"
+          placeholder="e.g., Pala"
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="latitude" class="form-label">Latitude (Optional)</label>
+        <input
+          type="number"
+          step="any"
+          class="form-control form-control-lg"
+          id="latitude"
+          name="latitude"
+          value="{{ form_data.latitude }}"
+          placeholder="e.g., 9.5665"
+        >
+      </div>
+      <div class="col-md-4">
+        <label for="longitude" class="form-label">Longitude (Optional)</label>
+        <input
+          type="number"
+          step="any"
+          class="form-control form-control-lg"
+          id="longitude"
+          name="longitude"
+          value="{{ form_data.longitude }}"
+          placeholder="e.g., 76.6416"
+        >
+      </div>
+      <div class="col-12">
+        <div class="form-text">
+          Choosing a listed zone fills approximate coordinates automatically to help match nearby providers.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Welfare & Eligibility Details -->
+  <div class="card card-ea shadow-sm p-4 mb-4">
+    <h2 class="h4 fw-bold mb-3">3. Welfare &amp; Eligibility Details</h2>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label for="annual_income" class="form-label">Annual Household Income (INR) *</label>
+        <input
+          type="number"
+          step="any"
+          min="0"
+          class="form-control form-control-lg"
+          id="annual_income"
+          name="annual_income"
+          value="{{ form_data.annual_income }}"
+          placeholder="e.g., 85000"
+          required
+        >
+      </div>
+      <div class="col-12">
+        <span class="form-label d-block mb-2">Priority Status (check all that apply)</span>
+        <div class="row g-2">
+          <div class="col-md-4">
+            <div class="form-check fs-5">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="is_bpl"
+                name="is_bpl"
+                {% if form_data.is_bpl %}checked{% endif %}
+              >
+              <label class="form-check-label" for="is_bpl">BPL Household</label>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-check fs-5">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="has_disability"
+                name="has_disability"
+                {% if form_data.has_disability %}checked{% endif %}
+              >
+              <label class="form-check-label" for="has_disability">Person with Disability</label>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="form-check fs-5">
+              <input
+                class="form-check-input"
+                type="checkbox"
+                id="is_widow"
+                name="is_widow"
+                {% if form_data.is_widow %}checked{% endif %}
+              >
+              <label class="form-check-label" for="is_widow">Widow / Widower</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-12 mt-3">
+        <span class="form-label d-block mb-2">Documents Currently Available</span>
+        <div class="row g-2">
+          {% for doc in document_options %}
+            <div class="col-sm-6 col-lg-4">
+              <div class="form-check fs-5">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  id="doc_{{ loop.index }}"
+                  name="available_documents"
+                  value="{{ doc }}"
+                  {% if doc in form_data.available_documents %}checked{% endif %}
+                >
+                <label class="form-check-label" for="doc_{{ loop.index }}">{{ doc }}</label>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        <div class="form-text">Used to highlight pension schemes you fully qualify for versus ones missing one document.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Medical Preferences & Emergency Contact -->
+  <div class="card card-ea shadow-sm p-4 mb-4">
+    <h2 class="h4 fw-bold mb-3">4. Health &amp; Emergency Contact</h2>
+    <div class="row g-3">
+      <div class="col-12">
+        <label for="medical_preferences" class="form-label">Medical Preferences / Notes</label>
+        <textarea
+          class="form-control form-control-lg"
+          id="medical_preferences"
+          name="medical_preferences"
+          rows="2"
+          placeholder="e.g., Prefer morning clinic visits; existing conditions or allergies"
+        >{{ form_data.medical_preferences }}</textarea>
+      </div>
+      <div class="col-md-6">
+        <label for="emergency_contact_name" class="form-label">Emergency Contact Name &amp; Relation</label>
+        <input
+          type="text"
+          class="form-control form-control-lg"
+          id="emergency_contact_name"
+          name="emergency_contact_name"
+          value="{{ form_data.emergency_contact_name }}"
+          placeholder="e.g., Arun (Son)"
+        >
+      </div>
+      <div class="col-md-6">
+        <label for="emergency_contact_phone" class="form-label">Emergency Contact Phone</label>
+        <input
+          type="tel"
+          class="form-control form-control-lg"
+          id="emergency_contact_phone"
+          name="emergency_contact_phone"
+          value="{{ form_data.emergency_contact_phone }}"
+          placeholder="e.g., 9847003344"
+        >
+      </div>
+    </div>
+  </div>
+
+  <div class="d-grid gap-3 d-sm-flex justify-content-sm-end mb-4">
+    <a href="{{ url_for('dashboard') }}" class="btn btn-outline-secondary btn-lg px-4">Cancel</a>
+    <button type="submit" class="btn btn-ea-primary btn-lg px-5">Save Profile</button>
+  </div>
+</form>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const zoneSelect = document.getElementById("zone");
+  const customZoneWrapper = document.getElementById("custom_zone_wrapper");
+  const latInput = document.getElementById("latitude");
+  const lngInput = document.getElementById("longitude");
+
+  zoneSelect.addEventListener("change", () => {
+    const selected = zoneSelect.options[zoneSelect.selectedIndex];
+    if (zoneSelect.value === "__other__") {
+      customZoneWrapper.style.display = "block";
+    } else {
+      customZoneWrapper.style.display = "none";
+      if (selected && selected.dataset.lat && selected.dataset.lng) {
+        latInput.value = selected.dataset.lat;
+        lngInput.value = selected.dataset.lng;
+      }
+    }
+  });
+</script>
+{% endblock %}

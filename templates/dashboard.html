@@ -2,15 +2,20 @@
 {% block title %}Dashboard — ElderAssist{% endblock %}
 
 {% block content %}
-<div class="mb-4">
-  <h1 class="h2 fw-bold mb-1">Hello, {{ session.get('full_name') }}</h1>
-  <p class="text-muted mb-0">Manage your welfare recommendations, healthcare requests, and household services.</p>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Hello, {{ session.get('full_name') }}</h1>
+    <p class="text-muted mb-0">Manage your welfare recommendations, healthcare requests, and household services.</p>
+  </div>
+  <a href="{{ url_for('profile') }}" class="btn btn-outline-dark">
+    {% if profile_complete %}Edit Profile{% else %}Complete Profile{% endif %}
+  </a>
 </div>
 
 {% if not profile_complete %}
-  <div class="alert alert-info border" role="alert">
-    Your profile is not complete yet. Profile management will be added in the next step so
-    scheme recommendations and service dispatch can match your details.
+  <div class="alert alert-warning border d-flex flex-wrap justify-content-between align-items-center gap-2" role="alert">
+    <span>Please complete your profile (age, annual income, and residential zone) for accurate scheme suggestions and nearby service matching.</span>
+    <a href="{{ url_for('profile') }}" class="btn btn-ea-primary btn-sm">Complete Profile</a>
   </div>
 {% endif %}
 

@@ -250,14 +250,14 @@ def seed_healthcare_facilities(conn):
 def seed_service_providers(conn):
     """Insert 2 providers per service type with varied distance, workload, and ratings."""
     providers = [
-        ("Rajan Thomas", "9447110001", "Plumbing", "Pampady", 9.5690, 76.6400, 1, 1, 3, 4.7, 24),
-        ("Suresh Babu", "9447110002", "Plumbing", "Kanjikuzhy", 9.5895, 76.5480, 1, 0, 3, 4.4, 15),
-        ("Manoj Kumar", "9447110003", "Electrical", "Manarcad", 9.5840, 76.5830, 1, 0, 3, 4.8, 31),
-        ("Biju Joseph", "9447110004", "Electrical", "Pampady", 9.5645, 76.6455, 1, 2, 3, 4.2, 12),
-        ("Latha Devi", "9447110005", "Cleaning", "Pampady", 9.5680, 76.6385, 1, 0, 3, 4.9, 40),
+        ("Rajan T", "9447110001", "Plumbing", "Pampady", 9.5690, 76.6400, 1, 1, 3, 4.7, 24),
+        ("Suresh B", "9447110002", "Plumbing", "Kanjikuzhy", 9.5895, 76.5480, 1, 0, 3, 4.4, 15),
+        ("Manoj K", "9447110003", "Electrical", "Manarcad", 9.5840, 76.5830, 1, 0, 3, 4.8, 31),
+        ("Biju J", "9447110004", "Electrical", "Pampady", 9.5645, 76.6455, 1, 2, 3, 4.2, 12),
+        ("Latha M", "9447110005", "Cleaning", "Pampady", 9.5680, 76.6385, 1, 0, 3, 4.9, 40),
         ("Bindu P", "9447110006", "Cleaning", "Ettumanoor", 9.6700, 76.5610, 1, 1, 3, 4.5, 18),
-        ("Vishnu Prasad", "9447110007", "Grocery", "Pampady", 9.5660, 76.6425, 1, 1, 3, 4.6, 22),
-        ("Deepak Menon", "9447110008", "Grocery", "Kottayam Town", 9.5916, 76.5222, 1, 0, 3, 4.3, 11),
+        ("Vishnu P", "9447110007", "Grocery", "Pampady", 9.5660, 76.6425, 1, 1, 3, 4.6, 22),
+        ("Deepak M", "9447110008", "Grocery", "Kottayam Town", 9.5916, 76.5222, 1, 0, 3, 4.3, 11),
     ]
 
     for provider in providers:
