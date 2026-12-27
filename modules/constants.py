@@ -21,3 +21,14 @@ ZONE_COORDINATES = {
 GENDER_OPTIONS = ["Male", "Female", "Other"]
 
 SERVICE_TYPES = ["Plumbing", "Electrical", "Cleaning", "Grocery"]
+
+SCHEME_CATEGORIES = [
+    "Old Age Pension",
+    "Healthcare Aid",
+    "Widow Pension",
+    "BPL Welfare",
+    "Disability Pension",
+    "General Welfare",
+]
+
+ELIGIBLE_GENDER_OPTIONS = ["All", "Male", "Female"]

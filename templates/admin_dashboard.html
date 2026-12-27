@@ -46,8 +46,33 @@
   </div>
 </div>
 
-<div class="alert alert-secondary border mb-0">
-  Admin management pages for welfare schemes, healthcare facilities, and service providers
-  will be wired up in the upcoming module steps.
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h4 fw-bold">Welfare Schemes</h2>
+        <p class="flex-grow-1">Add, edit, activate, or remove pension and welfare schemes used by the recommender.</p>
+        <a href="{{ url_for('admin_schemes') }}" class="btn btn-ea-primary">Manage Schemes</a>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h4 fw-bold">Healthcare Facilities</h2>
+        <p class="flex-grow-1">Manage clinics, specialties, and appointment assistance requests.</p>
+        <button class="btn btn-outline-secondary" disabled>Coming Next</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h4 fw-bold">Service Providers</h2>
+        <p class="flex-grow-1">Manage household workers, active workloads, and dispatch overrides.</p>
+        <button class="btn btn-outline-secondary" disabled>Coming Next</button>
+      </div>
+    </div>
+  </div>
 </div>
 {% endblock %}

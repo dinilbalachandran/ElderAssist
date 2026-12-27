@@ -15,7 +15,13 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from database.db import get_db_connection, init_db, list_tables
 from modules.auth import admin_required, login_required
-from modules.constants import DOCUMENT_OPTIONS, GENDER_OPTIONS, ZONE_COORDINATES
+from modules.constants import (
+    DOCUMENT_OPTIONS,
+    ELIGIBLE_GENDER_OPTIONS,
+    GENDER_OPTIONS,
+    SCHEME_CATEGORIES,
+    ZONE_COORDINATES,
+)
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get(
@@ -479,6 +485,365 @@ def admin_dashboard():
 
     return render_template("admin_dashboard.html", stats=stats)
 
+def _parse_scheme_form(form):
+    """Validate and normalize admin welfare scheme form data."""
+    name = form.get("name", "").strip()
+    category = form.get("category", "").strip()
+    description = form.get("description", "").strip()
+    benefit_raw = form.get("monthly_benefit", "").strip()
+    application_url = form.get("application_url", "").strip()
+    min_age_raw = form.get("min_age", "").strip()
+    max_income_raw = form.get("max_income", "").strip()
+    eligible_gender = form.get("eligible_gender", "All").strip()
+    requires_bpl = 1 if form.get("requires_bpl") else 0
+    requires_disability = 1 if form.get("requires_disability") else 0
+    requires_widow = 1 if form.get("requires_widow") else 0
+    is_active = 1 if form.get("is_active") else 0
+    required_documents = [
+        doc for doc in form.getlist("required_documents")
+        if doc in DOCUMENT_OPTIONS
+    ]
+
+    form_data = {
+        "name": name,
+        "category": category,
+        "description": description,
+        "monthly_benefit": benefit_raw,
+        "application_url": application_url,
+        "min_age": min_age_raw,
+        "max_income": max_income_raw,
+        "eligible_gender": eligible_gender,
+        "requires_bpl": bool(requires_bpl),
+        "requires_disability": bool(requires_disability),
+        "requires_widow": bool(requires_widow),
+        "required_documents": required_documents,
+        "is_active": bool(is_active),
+    }
+
+    error_msg = None
+    monthly_benefit = 0.0
+    min_age = 60
+    max_income = None
+
+    if not name:
+        error_msg = "Scheme name is required."
+    elif category not in SCHEME_CATEGORIES:
+        error_msg = "Please select a valid scheme category."
+    elif not description:
+        error_msg = "Scheme description is required."
+    elif eligible_gender not in ELIGIBLE_GENDER_OPTIONS:
+        error_msg = "Please select a valid eligible gender option."
+
+    if error_msg is None:
+        try:
+            monthly_benefit = float(benefit_raw)
+            if monthly_benefit < 0:
+                error_msg = "Monthly benefit cannot be negative."
+        except ValueError:
+            error_msg = "Please enter a valid number for monthly benefit."
+
+    if error_msg is None:
+        try:
+            min_age = int(min_age_raw)
+            if min_age < 40 or min_age > 120:
+                error_msg = "Minimum age must be between 40 and 120."
+        except ValueError:
+            error_msg = "Please enter a valid whole number for minimum age."
+
+    if error_msg is None and max_income_raw:
+        try:
+            max_income = float(max_income_raw)
+            if max_income < 0:
+                error_msg = "Maximum annual income cannot be negative."
+        except ValueError:
+            error_msg = "Please enter a valid number for maximum annual income."
+
+    if error_msg is None and application_url and not (
+        application_url.startswith("http://") or application_url.startswith("https://")
+    ):
+        error_msg = "Application URL must start with http:// or https://."
+
+    cleaned = {
+        "name": name,
+        "category": category,
+        "description": description,
+        "monthly_benefit": monthly_benefit,
+        "min_age": min_age,
+        "max_income": max_income,
+        "requires_bpl": requires_bpl,
+        "requires_disability": requires_disability,
+        "requires_widow": requires_widow,
+        "eligible_gender": eligible_gender,
+        "required_documents": json.dumps(required_documents),
+        "application_url": application_url or None,
+        "is_active": is_active,
+    }
+    return cleaned, form_data, error_msg
+
+
+@app.route("/admin/schemes")
+@admin_required
+def admin_schemes():
+    conn = get_db_connection()
+    try:
+        rows = conn.execute(
+            """
+            SELECT * FROM welfare_schemes
+            ORDER BY is_active DESC, monthly_benefit DESC, name ASC
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    schemes = []
+    active_count = 0
+    for row in rows:
+        item = dict(row)
+        item["docs_list"] = _parse_documents(item["required_documents"])
+        if item["is_active"]:
+            active_count += 1
+        schemes.append(item)
+
+    return render_template(
+        "admin_schemes.html", schemes=schemes, active_count=active_count
+    )
+
+
+@app.route("/admin/schemes/new", methods=["GET", "POST"])
+@admin_required
+def admin_scheme_new():
+    if request.method == "POST":
+        cleaned, form_data, error_msg = _parse_scheme_form(request.form)
+        if error_msg:
+            flash(error_msg, "danger")
+            return render_template(
+                "admin_scheme_form.html",
+                is_edit=False,
+                scheme_id=None,
+                form_data=form_data,
+                scheme_categories=SCHEME_CATEGORIES,
+                eligible_gender_options=ELIGIBLE_GENDER_OPTIONS,
+                document_options=DOCUMENT_OPTIONS,
+            )
+
+        conn = get_db_connection()
+        try:
+            conn.execute(
+                """
+                INSERT INTO welfare_schemes (
+                    name, category, description, monthly_benefit, min_age, max_income,
+                    requires_bpl, requires_disability, requires_widow, eligible_gender,
+                    required_documents, application_url, is_active
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    cleaned["name"],
+                    cleaned["category"],
+                    cleaned["description"],
+                    cleaned["monthly_benefit"],
+                    cleaned["min_age"],
+                    cleaned["max_income"],
+                    cleaned["requires_bpl"],
+                    cleaned["requires_disability"],
+                    cleaned["requires_widow"],
+                    cleaned["eligible_gender"],
+                    cleaned["required_documents"],
+                    cleaned["application_url"],
+                    cleaned["is_active"],
+                ),
+            )
+            conn.commit()
+        except sqlite3.IntegrityError:
+            conn.rollback()
+            flash("A welfare scheme with this name already exists.", "warning")
+            return render_template(
+                "admin_scheme_form.html",
+                is_edit=False,
+                scheme_id=None,
+                form_data=form_data,
+                scheme_categories=SCHEME_CATEGORIES,
+                eligible_gender_options=ELIGIBLE_GENDER_OPTIONS,
+                document_options=DOCUMENT_OPTIONS,
+            )
+        finally:
+            conn.close()
+
+        flash(f"Added scheme '{cleaned['name']}' successfully.", "success")
+        return redirect(url_for("admin_schemes"))
+
+    form_data = {
+        "name": "",
+        "category": "",
+        "description": "",
+        "monthly_benefit": "",
+        "application_url": "",
+        "min_age": "60",
+        "max_income": "",
+        "eligible_gender": "All",
+        "requires_bpl": False,
+        "requires_disability": False,
+        "requires_widow": False,
+        "required_documents": [],
+        "is_active": True,
+    }
+    return render_template(
+        "admin_scheme_form.html",
+        is_edit=False,
+        scheme_id=None,
+        form_data=form_data,
+        scheme_categories=SCHEME_CATEGORIES,
+        eligible_gender_options=ELIGIBLE_GENDER_OPTIONS,
+        document_options=DOCUMENT_OPTIONS,
+    )
+
+
+@app.route("/admin/schemes/<int:scheme_id>/edit", methods=["GET", "POST"])
+@admin_required
+def admin_scheme_edit(scheme_id):
+    conn = get_db_connection()
+    try:
+        existing = conn.execute(
+            "SELECT * FROM welfare_schemes WHERE id = ?",
+            (scheme_id,),
+        ).fetchone()
+        if existing is None:
+            flash("Welfare scheme not found.", "warning")
+            return redirect(url_for("admin_schemes"))
+
+        if request.method == "POST":
+            cleaned, form_data, error_msg = _parse_scheme_form(request.form)
+            if error_msg:
+                flash(error_msg, "danger")
+                return render_template(
+                    "admin_scheme_form.html",
+                    is_edit=True,
+                    scheme_id=scheme_id,
+                    form_data=form_data,
+                    scheme_categories=SCHEME_CATEGORIES,
+                    eligible_gender_options=ELIGIBLE_GENDER_OPTIONS,
+                    document_options=DOCUMENT_OPTIONS,
+                )
+
+            try:
+                conn.execute(
+                    """
+                    UPDATE welfare_schemes
+                    SET name = ?, category = ?, description = ?, monthly_benefit = ?,
+                        min_age = ?, max_income = ?, requires_bpl = ?,
+                        requires_disability = ?, requires_widow = ?, eligible_gender = ?,
+                        required_documents = ?, application_url = ?, is_active = ?
+                    WHERE id = ?
+                    """,
+                    (
+                        cleaned["name"],
+                        cleaned["category"],
+                        cleaned["description"],
+                        cleaned["monthly_benefit"],
+                        cleaned["min_age"],
+                        cleaned["max_income"],
+                        cleaned["requires_bpl"],
+                        cleaned["requires_disability"],
+                        cleaned["requires_widow"],
+                        cleaned["eligible_gender"],
+                        cleaned["required_documents"],
+                        cleaned["application_url"],
+                        cleaned["is_active"],
+                        scheme_id,
+                    ),
+                )
+                conn.commit()
+            except sqlite3.IntegrityError:
+                conn.rollback()
+                flash("Another welfare scheme already uses this name.", "warning")
+                return render_template(
+                    "admin_scheme_form.html",
+                    is_edit=True,
+                    scheme_id=scheme_id,
+                    form_data=form_data,
+                    scheme_categories=SCHEME_CATEGORIES,
+                    eligible_gender_options=ELIGIBLE_GENDER_OPTIONS,
+                    document_options=DOCUMENT_OPTIONS,
+                )
+
+            flash(f"Updated scheme '{cleaned['name']}' successfully.", "success")
+            return redirect(url_for("admin_schemes"))
+    finally:
+        conn.close()
+
+    form_data = {
+        "name": existing["name"],
+        "category": existing["category"],
+        "description": existing["description"],
+        "monthly_benefit": _format_number(existing["monthly_benefit"]),
+        "application_url": existing["application_url"] or "",
+        "min_age": existing["min_age"],
+        "max_income": _format_number(existing["max_income"]),
+        "eligible_gender": existing["eligible_gender"],
+        "requires_bpl": bool(existing["requires_bpl"]),
+        "requires_disability": bool(existing["requires_disability"]),
+        "requires_widow": bool(existing["requires_widow"]),
+        "required_documents": _parse_documents(existing["required_documents"]),
+        "is_active": bool(existing["is_active"]),
+    }
+    return render_template(
+        "admin_scheme_form.html",
+        is_edit=True,
+        scheme_id=scheme_id,
+        form_data=form_data,
+        scheme_categories=SCHEME_CATEGORIES,
+        eligible_gender_options=ELIGIBLE_GENDER_OPTIONS,
+        document_options=DOCUMENT_OPTIONS,
+    )
+
+
+@app.route("/admin/schemes/<int:scheme_id>/toggle", methods=["POST"])
+@admin_required
+def admin_scheme_toggle(scheme_id):
+    conn = get_db_connection()
+    try:
+        row = conn.execute(
+            "SELECT name, is_active FROM welfare_schemes WHERE id = ?",
+            (scheme_id,),
+        ).fetchone()
+        if row is None:
+            flash("Welfare scheme not found.", "warning")
+            return redirect(url_for("admin_schemes"))
+
+        new_status = 0 if row["is_active"] else 1
+        conn.execute(
+            "UPDATE welfare_schemes SET is_active = ? WHERE id = ?",
+            (new_status, scheme_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    label = "activated" if new_status else "deactivated"
+    flash(f"Scheme '{row['name']}' {label}.", "info")
+    return redirect(url_for("admin_schemes"))
+
+
+@app.route("/admin/schemes/<int:scheme_id>/delete", methods=["POST"])
+@admin_required
+def admin_scheme_delete(scheme_id):
+    conn = get_db_connection()
+    try:
+        row = conn.execute(
+            "SELECT name FROM welfare_schemes WHERE id = ?",
+            (scheme_id,),
+        ).fetchone()
+        if row is None:
+            flash("Welfare scheme not found.", "warning")
+            return redirect(url_for("admin_schemes"))
+
+        conn.execute("DELETE FROM welfare_schemes WHERE id = ?", (scheme_id,))
+        conn.commit()
+    finally:
+        conn.close()
+
+    flash(f"Deleted scheme '{row['name']}'.", "info")
+    return redirect(url_for("admin_schemes"))
 
 @app.route("/health")
 def health():

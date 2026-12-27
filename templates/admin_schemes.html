@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Manage Welfare Schemes — ElderAssist{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4 gap-2">
+  <div>
+    <h1 class="h2 fw-bold mb-1">Manage Welfare Schemes</h1>
+    <p class="text-muted mb-0">
+      Add, update, or toggle pension and welfare schemes used by the recommendation engine.
+    </p>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{{ url_for('admin_dashboard') }}" class="btn btn-outline-dark">Back to Admin Panel</a>
+    <a href="{{ url_for('admin_scheme_new') }}" class="btn btn-ea-primary">+ Add New Scheme</a>
+  </div>
+</div>
+
+<div class="card card-ea shadow-sm p-3 mb-4">
+  <div class="d-flex flex-wrap gap-3 align-items-center mb-3">
+    <span class="badge bg-dark fs-6">Total: {{ schemes|length }}</span>
+    <span class="badge bg-success fs-6">Active: {{ active_count }}</span>
+    <span class="badge bg-secondary fs-6">Inactive: {{ schemes|length - active_count }}</span>
+  </div>
+
+  {% if schemes %}
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Scheme &amp; Category</th>
+            <th>Benefit / Mo</th>
+            <th>Eligibility Rules</th>
+            <th>Documents</th>
+            <th>Status</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for scheme in schemes %}
+            <tr class="{% if not scheme.is_active %}table-light text-muted{% endif %}">
+              <td style="min-width: 240px;">
+                <div class="fw-bold">{{ scheme.name }}</div>
+                <span class="badge bg-info text-dark mt-1">{{ scheme.category }}</span>
+                {% if scheme.application_url %}
+                  <div class="small mt-1">
+                    <a href="{{ scheme.application_url }}" target="_blank" rel="noopener noreferrer">Official link</a>
+                  </div>
+                {% endif %}
+              </td>
+              <td class="fw-semibold">
+                &#8377;{{ "{:,.0f}".format(scheme.monthly_benefit) }}
+              </td>
+              <td class="small" style="min-width: 200px;">
+                <div>Age: <strong>{{ scheme.min_age }}+</strong></div>
+                <div>
+                  Max Income:
+                  {% if scheme.max_income is not none %}
+                    <strong>&#8377;{{ "{:,.0f}".format(scheme.max_income) }}</strong>
+                  {% else %}
+                    <strong>No limit</strong>
+                  {% endif %}
+                </div>
+                <div class="mt-1 d-flex flex-wrap gap-1">
+                  {% if scheme.eligible_gender != 'All' %}
+                    <span class="badge bg-light text-dark border">{{ scheme.eligible_gender }} only</span>
+                  {% endif %}
+                  {% if scheme.requires_bpl %}
+                    <span class="badge bg-warning text-dark">BPL</span>
+                  {% endif %}
+                  {% if scheme.requires_disability %}
+                    <span class="badge bg-warning text-dark">Disability</span>
+                  {% endif %}
+                  {% if scheme.requires_widow %}
+                    <span class="badge bg-warning text-dark">Widow</span>
+                  {% endif %}
+                  {% if scheme.eligible_gender == 'All' and not scheme.requires_bpl and not scheme.requires_disability and not scheme.requires_widow %}
+                    <span class="text-muted">General criteria</span>
+                  {% endif %}
+                </div>
+              </td>
+              <td class="small" style="min-width: 180px;">
+                {% if scheme.docs_list %}
+                  <div>{{ scheme.docs_list|join(", ") }}</div>
+                {% else %}
+                  <span class="text-muted">None listed</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if scheme.is_active %}
+                  <span class="badge bg-success">Active</span>
+                {% else %}
+                  <span class="badge bg-secondary">Inactive</span>
+                {% endif %}
+              </td>
+              <td class="text-end" style="min-width: 210px;">
+                <div class="d-inline-flex flex-wrap gap-1 justify-content-end">
+                  <a href="{{ url_for('admin_scheme_edit', scheme_id=scheme.id) }}" class="btn btn-sm btn-outline-primary">
+                    Edit
+                  </a>
+                  <form method="POST" action="{{ url_for('admin_scheme_toggle', scheme_id=scheme.id) }}" class="d-inline">
+                    <button type="submit" class="btn btn-sm {% if scheme.is_active %}btn-outline-warning text-dark{% else %}btn-outline-success{% endif %}">
+                      {% if scheme.is_active %}Deactivate{% else %}Activate{% endif %}
+                    </button>
+                  </form>
+                  <form
+                    method="POST"
+                    action="{{ url_for('admin_scheme_delete', scheme_id=scheme.id) }}"
+                    class="d-inline"
+                    onsubmit="return confirm('Delete {{ scheme.name|e }} permanently? Consider deactivating instead.');"
+                  >
+                    <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="alert alert-info mb-0">
+      No welfare schemes found yet. Click <strong>+ Add New Scheme</strong> to create one.
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
