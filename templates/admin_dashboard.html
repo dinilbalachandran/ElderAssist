@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Admin Panel — ElderAssist{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h2 fw-bold mb-1">Administrator Panel</h1>
+  <p class="text-muted mb-0">System overview for schemes, healthcare facilities, providers, and requests.</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Registered Seniors</div>
+      <div class="display-6 fw-bold">{{ stats.users }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Active Welfare Schemes</div>
+      <div class="display-6 fw-bold">{{ stats.schemes }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Healthcare Facilities</div>
+      <div class="display-6 fw-bold">{{ stats.facilities }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Service Providers</div>
+      <div class="display-6 fw-bold">{{ stats.providers }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Pending Service Requests</div>
+      <div class="display-6 fw-bold">{{ stats.pending_services }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Pending Appointments</div>
+      <div class="display-6 fw-bold">{{ stats.pending_appointments }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-secondary border mb-0">
+  Admin management pages for welfare schemes, healthcare facilities, and service providers
+  will be wired up in the upcoming module steps.
+</div>
+{% endblock %}

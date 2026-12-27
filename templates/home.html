@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}ElderAssist — Home{% endblock %}
+
+{% block content %}
+<div class="p-4 p-md-5 mb-4 card-ea shadow-sm text-center">
+  <h1 class="display-5 fw-bold mb-3">Welcome to ElderAssist</h1>
+  <p class="lead col-lg-8 mx-auto mb-4">
+    A simple, senior-friendly portal for discovering suitable government pension schemes,
+    getting preliminary symptom awareness, locating healthcare facilities, and booking
+    trusted household services.
+  </p>
+  <div class="d-grid gap-3 d-sm-flex justify-content-sm-center">
+    {% if session.get('user_id') %}
+      {% if session.get('role') == 'admin' %}
+        <a href="{{ url_for('admin_dashboard') }}" class="btn btn-ea-primary btn-lg px-4">Open Admin Panel</a>
+      {% else %}
+        <a href="{{ url_for('dashboard') }}" class="btn btn-ea-primary btn-lg px-4">Go to Dashboard</a>
+      {% endif %}
+    {% else %}
+      <a href="{{ url_for('register') }}" class="btn btn-ea-primary btn-lg px-4">Create Free Account</a>
+      <a href="{{ url_for('login') }}" class="btn btn-outline-dark btn-lg px-4">Log In</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body">
+        <h2 class="h4 fw-bold">Government Welfare</h2>
+        <p class="mb-0">
+          Ranked pension and welfare scheme suggestions matched to your age, income,
+          status, and available documents.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body">
+        <h2 class="h4 fw-bold">Healthcare Assistance</h2>
+        <p class="mb-0">
+          Preliminary ML-based symptom screening with specialist guidance, nearby
+          facility lookup, and appointment requests.
+        </p>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body">
+        <h2 class="h4 fw-bold">Household Services</h2>
+        <p class="mb-0">
+          Book plumbing, electrical, cleaning, or grocery help with automated provider
+          matching based on distance, workload, and ratings.
+        </p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

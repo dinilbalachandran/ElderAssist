@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ElderAssist{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+  <h1 class="h2 fw-bold mb-1">Hello, {{ session.get('full_name') }}</h1>
+  <p class="text-muted mb-0">Manage your welfare recommendations, healthcare requests, and household services.</p>
+</div>
+
+{% if not profile_complete %}
+  <div class="alert alert-info border" role="alert">
+    Your profile is not complete yet. Profile management will be added in the next step so
+    scheme recommendations and service dispatch can match your details.
+  </div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-md-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Upcoming Reminders</div>
+      <div class="display-6 fw-bold">{{ stats.reminders }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Appointment Requests</div>
+      <div class="display-6 fw-bold">{{ stats.appointments }}</div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea p-3 shadow-sm">
+      <div class="text-muted small fw-semibold">Service Requests</div>
+      <div class="display-6 fw-bold">{{ stats.services }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h4 fw-bold">Pension &amp; Welfare</h2>
+        <p class="flex-grow-1">Get ranked government pension scheme suggestions and check missing documents.</p>
+        <button class="btn btn-outline-secondary" disabled>Coming Next</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h4 fw-bold">Healthcare Assistance</h2>
+        <p class="flex-grow-1">Run preliminary symptom screening, explore clinics, and request appointments.</p>
+        <button class="btn btn-outline-secondary" disabled>Coming Next</button>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card card-ea h-100 p-3 shadow-sm">
+      <div class="card-body d-flex flex-column">
+        <h2 class="h4 fw-bold">Household Services</h2>
+        <p class="flex-grow-1">Book plumbing, electrical, cleaning, or grocery assistance with smart assignment.</p>
+        <button class="btn btn-outline-secondary" disabled>Coming Next</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

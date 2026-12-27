@@ -1,0 +1,97 @@
+:root {
+  --ea-primary: #0b3c5d;
+  --ea-primary-hover: #082d46;
+  --ea-bg: #f4f6f9;
+  --ea-text: #1a1a1a;
+  --ea-border: #cbd5e1;
+}
+
+body {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ea-text);
+  background-color: var(--ea-bg);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.navbar-ea {
+  background-color: var(--ea-primary);
+}
+
+.navbar-ea .navbar-brand,
+.navbar-ea .nav-link {
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.navbar-ea .nav-link:hover,
+.navbar-ea .nav-link:focus {
+  color: #dbeafe;
+  text-decoration: underline;
+}
+
+.btn-ea-primary {
+  background-color: var(--ea-primary);
+  border-color: var(--ea-primary);
+  color: #ffffff;
+  font-size: 1.05rem;
+  font-weight: 600;
+  padding: 0.65rem 1.25rem;
+}
+
+.btn-ea-primary:hover,
+.btn-ea-primary:focus {
+  background-color: var(--ea-primary-hover);
+  border-color: var(--ea-primary-hover);
+  color: #ffffff;
+}
+
+.btn-lg,
+.form-control-lg,
+.form-select-lg {
+  font-size: 1.05rem;
+}
+
+.form-label {
+  font-weight: 600;
+  color: var(--ea-text);
+}
+
+.form-control,
+.form-select {
+  border: 1.5px solid var(--ea-border);
+  color: var(--ea-text);
+}
+
+.form-control:focus,
+.form-select:focus,
+.btn:focus,
+a:focus {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+.card-ea {
+  border: 1px solid var(--ea-border);
+  border-radius: 0.75rem;
+  background-color: #ffffff;
+}
+
+.alert {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+main {
+  flex: 1;
+}
+
+footer {
+  background-color: #e9eef3;
+  border-top: 1px solid var(--ea-border);
+  color: #334155;
+  font-size: 0.95rem;
+}

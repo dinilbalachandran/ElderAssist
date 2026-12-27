@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Login — ElderAssist{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-5">
+    <div class="card card-ea shadow-sm p-4">
+      <h1 class="h2 fw-bold mb-2">Log In</h1>
+      <p class="text-muted mb-4">Sign in to access your ElderAssist dashboard.</p>
+
+      <form method="POST" action="{{ url_for('login') }}" novalidate>
+        <div class="mb-3">
+          <label for="email" class="form-label">Email Address</label>
+          <input
+            type="email"
+            class="form-control form-control-lg"
+            id="email"
+            name="email"
+            value="{{ email_value }}"
+            required
+            autocomplete="email"
+          >
+        </div>
+
+        <div class="mb-4">
+          <label for="password" class="form-label">Password</label>
+          <input
+            type="password"
+            class="form-control form-control-lg"
+            id="password"
+            name="password"
+            required
+            autocomplete="current-password"
+          >
+        </div>
+
+        <button type="submit" class="btn btn-ea-primary btn-lg w-100">Log In</button>
+      </form>
+
+      <hr class="my-4">
+      <p class="text-center mb-0">
+        New to ElderAssist? <a href="{{ url_for('register') }}" class="fw-semibold">Create an account</a>
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
