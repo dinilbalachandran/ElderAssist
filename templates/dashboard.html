@@ -69,4 +69,45 @@
     </div>
   </div>
 </div>
+
+<section class="mt-4">
+  <div class="card card-ea shadow-sm p-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+      <h2 class="h4 fw-bold mb-0">Upcoming Reminders</h2>
+      <span class="badge text-bg-dark">{{ upcoming_reminders|length }} shown</span>
+    </div>
+
+    {% if upcoming_reminders %}
+      <div class="list-group list-group-flush">
+        {% for rem in upcoming_reminders %}
+          <div class="list-group-item px-0 py-3">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+              <div>
+                <span class="badge
+                  {% if rem.reminder_type == 'Pension Renewal' %}text-bg-success
+                  {% elif rem.reminder_type == 'Medical Appointment' %}text-bg-primary
+                  {% elif rem.reminder_type == 'Service Visit' %}text-bg-warning
+                  {% else %}text-bg-secondary{% endif %} mb-1">
+                  {{ rem.reminder_type }}
+                </span>
+                <div class="fw-bold fs-5">{{ rem.title }}</div>
+                {% if rem.description %}
+                  <div class="text-muted small">{{ rem.description }}</div>
+                {% endif %}
+              </div>
+              <div class="text-md-end fw-semibold small text-nowrap">
+                Due: {{ rem.due_date }}{% if rem.due_time %} &middot; {{ rem.due_time }}{% endif %}
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <div class="form-text mt-2">
+        Automated scheduled alerts and reminder creation will be added in the reminders module.
+      </div>
+    {% else %}
+      <p class="text-muted mb-0">No pending reminders right now.</p>
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

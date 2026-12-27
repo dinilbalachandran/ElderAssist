@@ -196,6 +196,16 @@ def dashboard():
             "SELECT COUNT(*) AS cnt FROM service_requests WHERE user_id = ?",
             (user_id,),
         ).fetchone()["cnt"]
+        upcoming_reminders = conn.execute(
+            """
+            SELECT reminder_type, title, description, due_date, due_time
+            FROM reminders
+            WHERE user_id = ? AND is_completed = 0
+            ORDER BY due_date ASC, COALESCE(due_time, '') ASC
+            LIMIT 5
+            """,
+            (user_id,),
+        ).fetchall()
     finally:
         conn.close()
 
@@ -211,7 +221,10 @@ def dashboard():
         and bool(profile_row["zone"])
     )
     return render_template(
-        "dashboard.html", stats=stats, profile_complete=profile_complete
+        "dashboard.html",
+        stats=stats,
+        profile_complete=profile_complete,
+        upcoming_reminders=upcoming_reminders,
     )
 
 
